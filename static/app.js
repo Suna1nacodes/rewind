@@ -52,9 +52,14 @@ async function openRun(id) {
       ${s.edited ? '<span class="tag edited">edited</span>' : ""}
       <br><span class="muted">${s.latency_ms} ms, ${s.tokens_in + s.tokens_out} tokens</span>
     </div>`).join("");
+    const parent = data.run.parent_run_id;
+  const compareBtn = parent
+    ? `<button onclick="showDiff(${parent}, ${id})">Compare with run ${parent}</button>`
+    : "";
   document.getElementById("detail").innerHTML = `
     <h2>Run ${id}</h2>
     <p class="muted">${esc(data.run.task)}</p>
+    ${compareBtn}
     <div id="steps">${steps}</div>
     <div id="stepdetail"></div>`;
 }
@@ -96,4 +101,40 @@ async function doFork(idx) {
   } catch (e) {
     status.textContent = "Error: " + e.message;
   }
+}function stepRow(s, isFirstDiff) {
+  if (!s) return '<div class="step muted">(no step)</div>';
+  const out = typeof s.output === "string"
+    ? s.output : JSON.stringify(s.output);
+  return `
+    <div class="step kind-${s.kind} ${isFirstDiff ? "diff" : ""}">
+      <b>#${s.idx}</b> ${esc(s.kind)}: ${esc(s.name)}
+      ${s.replayed ? '<span class="tag replayed">replayed</span>' : ""}
+      ${s.edited ? '<span class="tag edited">edited</span>' : ""}
+      <br><span class="muted">${esc(out.slice(0, 110))}</span>
+    </div>`;
+}
+
+async function showDiff(a, b) {
+  const [d, ra, rb] = await Promise.all([
+    api(`/api/diff/${a}/${b}`),
+    api("/api/runs/" + a),
+    api("/api/runs/" + b),
+  ]);
+  const n = Math.max(ra.steps.length, rb.steps.length);
+  let rowsA = "", rowsB = "";
+  for (let i = 0; i < n; i++) {
+    const hit = i === d.first_diff;
+    rowsA += stepRow(ra.steps[i], hit);
+    rowsB += stepRow(rb.steps[i], hit);
+  }
+  document.getElementById("detail").innerHTML = `
+    <h2>Run ${a} vs Run ${b}</h2>
+    <p class="muted">The runs first split at step #${d.first_diff}. Highlighted rows are where they differ.</p>
+    <div class="cols">
+      <div><h3>Run ${a} (original)</h3>${rowsA}
+        <div class="final bad"><b>Final answer</b><br>${esc(d.a_final)}</div></div>
+      <div><h3>Run ${b} (fork)</h3>${rowsB}
+        <div class="final good"><b>Final answer</b><br>${esc(d.b_final)}</div></div>
+    </div>
+    <button onclick="openRun(${b})">Back to run ${b}</button>`;
 }
