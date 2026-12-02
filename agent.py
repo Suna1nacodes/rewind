@@ -24,3 +24,27 @@ def _clean_blocks(content):
         elif b.type == "tool_use":
             blocks.append({"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
     return blocks
+    def llm_step(run_id, idx, messages):
+    """Ask Claude once. Record it. Return the new messages and Claude's blocks."""
+    start = time.time()
+    resp = client.messages.create(
+        model=MODEL,
+        max_tokens=1000,
+        system=SYSTEM,
+        tools=TOOL_SCHEMAS,
+        tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+        messages=messages,
+    )
+    ms = int((time.time() - start) * 1000)
+    blocks = _clean_blocks(resp.content)
+    messages = messages + [{"role": "assistant", "content": blocks}]
+    recorder.add_step(
+        run_id, idx, "llm", "claude",
+        input={"message_count": len(messages) - 1},
+        output=blocks,
+        snapshot=messages,
+        latency_ms=ms,
+        tokens_in=resp.usage.input_tokens,
+        tokens_out=resp.usage.output_tokens,
+    )
+    return messages, blocks
