@@ -9,6 +9,7 @@ OPS = {
     ast.USub: operator.neg,
 }
 
+
 def _eval(node):
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return node.value
@@ -18,11 +19,15 @@ def _eval(node):
         return OPS[type(node.op)](_eval(node.operand))
     raise ValueError("unsupported expression")
 
+
 def calculator(expression):
     """Safely do math like '3*99 + 2*25'."""
     return str(_eval(ast.parse(expression, mode="eval").body))
-    # The store catalog. BUG ON PURPOSE: the laptop should cost 999, not 99!
+
+
+# The store catalog. BUG ON PURPOSE: the laptop should cost 999, not 99!
 PRICES = {"laptop": 99, "mouse": 25, "keyboard": 45}
+
 
 def lookup_price(item):
     """Look up one item's price in the catalog."""
@@ -30,13 +35,17 @@ def lookup_price(item):
     if key in PRICES:
         return f"The price of {key} is ${PRICES[key]}."
     return f"No price found for {key}."
-    TOOL_SCHEMAS = [
+
+
+TOOL_SCHEMAS = [
     {
         "name": "lookup_price",
         "description": "Look up the price in dollars of one item from the store catalog.",
         "input_schema": {
             "type": "object",
-            "properties": {"item": {"type": "string", "description": "Item name, e.g. laptop"}},
+            "properties": {
+                "item": {"type": "string", "description": "Item name, e.g. laptop"}
+            },
             "required": ["item"],
         },
     },
@@ -50,6 +59,7 @@ def lookup_price(item):
         },
     },
 ]
+
 
 def run_tool(name, args):
     """Run a tool by name. Never crashes: errors become text."""
