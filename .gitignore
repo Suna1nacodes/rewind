@@ -1,0 +1,5 @@
+.env
+venv/
+rewind.db
+__pycache__/
+*.pyc
