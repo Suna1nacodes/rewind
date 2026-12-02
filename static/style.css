@@ -81,3 +81,17 @@ textarea {
   margin-bottom: 8px;
   font-family: inherit;
 }
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 10px 0;
+}
+.diff { border-color: #f59e0b; background: #2a2210; }
+.final {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 6px;
+}
+.final.bad { background: #2a1517; border: 1px solid #7f1d1d; }
+.final.good { background: #112a1a; border: 1px solid #166534; }
