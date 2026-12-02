@@ -1,59 +1,142 @@
-import json
+import os
 import time
-import anthropic
+import uuid
+import base64
 from dotenv import load_dotenv
+from google import genai
+from google.genai import types
 from tools import TOOL_SCHEMAS, run_tool
 import recorder
 
 load_dotenv()
-client = anthropic.Anthropic()
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
-MODEL = "claude-sonnet-5-5"
+MODEL = "gemini-3.5-flash-lite"
 MAX_TURNS = 8
 SYSTEM = (
     "You are a shopping assistant. Always use the tools to look up prices "
     "and to do math. Trust the tool results and never guess a price."
 )
 
+# Google's documented placeholder, used only if a real signature is missing.
+DUMMY_SIGNATURE = b"skip_thought_signature_validator"
 
-def _clean_blocks(content):
-    """Turn Claude's reply blocks into plain dicts we can save and re-send."""
-    blocks = []
-    for b in content:
-        if b.type == "text":
-            blocks.append({"type": "text", "text": b.text})
-        elif b.type == "tool_use":
-            blocks.append({
-                "type": "tool_use",
-                "id": b.id,
-                "name": b.name,
-                "input": b.input,
-            })
-    return blocks
+
+def _upper_types(schema):
+    """Gemini wants types like OBJECT and STRING in capitals."""
+    if isinstance(schema, dict):
+        out = {}
+        for k, v in schema.items():
+            if k == "type" and isinstance(v, str):
+                out[k] = v.upper()
+            else:
+                out[k] = _upper_types(v)
+        return out
+    if isinstance(schema, list):
+        return [_upper_types(x) for x in schema]
+    return schema
+
+
+def _build_tools():
+    decls = [
+        types.FunctionDeclaration(
+            name=t["name"],
+            description=t["description"],
+            parameters=_upper_types(t["input_schema"]),
+        )
+        for t in TOOL_SCHEMAS
+    ]
+    return [types.Tool(function_declarations=decls)]
+
+
+def _to_gemini(messages):
+    """Convert our saved messages into Gemini's format."""
+    names = {}
+    contents = []
+    for m in messages:
+        if isinstance(m["content"], str):
+            contents.append(types.Content(
+                role="user" if m["role"] == "user" else "model",
+                parts=[types.Part(text=m["content"])],
+            ))
+            continue
+        parts = []
+        for b in m["content"]:
+            if b["type"] == "text":
+                parts.append(types.Part(text=b["text"]))
+            elif b["type"] == "tool_use":
+                names[b["id"]] = b["name"]
+                sig = b.get("thought_signature")
+                parts.append(types.Part(
+                    function_call=types.FunctionCall(
+                        name=b["name"], args=b["input"]
+                    ),
+                    thought_signature=(
+                        base64.b64decode(sig) if sig else DUMMY_SIGNATURE
+                    ),
+                ))
+            elif b["type"] == "tool_result":
+                parts.append(types.Part.from_function_response(
+                    name=names.get(b["tool_use_id"], "tool"),
+                    response={"result": b["content"]},
+                ))
+        contents.append(types.Content(
+            role="model" if m["role"] == "assistant" else "user",
+            parts=parts,
+        ))
+    return contents
 
 
 def llm_step(run_id, idx, messages):
-    """Ask Claude once. Record it. Return the new messages and Claude's blocks."""
+    """Ask Gemini once. Record it. Return the new messages and the blocks."""
     start = time.time()
-    resp = client.messages.create(
+    resp = client.models.generate_content(
         model=MODEL,
-        max_tokens=1000,
-        system=SYSTEM,
-        tools=TOOL_SCHEMAS,
-        tool_choice={"type": "auto", "disable_parallel_tool_use": True},
-        messages=messages,
+        contents=_to_gemini(messages),
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM,
+            tools=_build_tools(),
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                disable=True
+            ),
+        ),
     )
     ms = int((time.time() - start) * 1000)
-    blocks = _clean_blocks(resp.content)
+
+    blocks = []
+    got_call = False
+    parts = []
+    if resp.candidates and resp.candidates[0].content:
+        parts = resp.candidates[0].content.parts or []
+    for p in parts:
+        if p.function_call and not got_call:  # one tool call per turn
+            got_call = True
+            block = {
+                "type": "tool_use",
+                "id": "call_" + uuid.uuid4().hex[:10],
+                "name": p.function_call.name,
+                "input": dict(p.function_call.args or {}),
+            }
+            if p.thought_signature:
+                block["thought_signature"] = base64.b64encode(
+                    p.thought_signature
+                ).decode()
+            blocks.append(block)
+        elif p.text and not p.function_call:
+            blocks.append({"type": "text", "text": p.text})
+    if not blocks:
+        blocks.append({"type": "text", "text": "(no answer)"})
+
     messages = messages + [{"role": "assistant", "content": blocks}]
+    usage = resp.usage_metadata
     recorder.add_step(
-        run_id, idx, "llm", "claude",
+        run_id, idx, "llm", "gemini",
         input={"message_count": len(messages) - 1},
         output=blocks,
         snapshot=messages,
         latency_ms=ms,
-        tokens_in=resp.usage.input_tokens,
-        tokens_out=resp.usage.output_tokens,
+        tokens_in=(usage.prompt_token_count or 0) if usage else 0,
+        tokens_out=(usage.candidates_token_count or 0) if usage else 0,
     )
     return messages, blocks
 
@@ -82,7 +165,7 @@ def tool_step(run_id, idx, messages, tool_use):
 
 
 def agent_loop(run_id, messages, start_idx):
-    """Keep going until Claude stops asking for tools."""
+    """Keep going until the model stops asking for tools."""
     idx = start_idx
     for _ in range(MAX_TURNS):
         messages, blocks = llm_step(run_id, idx, messages)
