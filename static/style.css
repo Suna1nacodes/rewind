@@ -69,3 +69,15 @@ pre {
   overflow-x: auto;
 }
 .muted { color: #8b93a3; font-size: 13px; }
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 70px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #2a2f3a;
+  background: #0f1115;
+  color: #e6e6e6;
+  margin-bottom: 8px;
+  font-family: inherit;
+}
