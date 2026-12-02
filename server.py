@@ -41,5 +41,26 @@ def api_fork(run_id: int, body: ForkRequest):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"run_id": new_run}
-    
+   def _final_text(steps):
+    for s in reversed(steps):
+        if s["kind"] == "llm":
+            return " ".join(b["text"] for b in s["output"] if b["type"] == "text")
+    return ""
+
+@app.get("/api/diff/{a}/{b}")
+def api_diff(a: int, b: int):
+    sa, sb = recorder.get_steps(a), recorder.get_steps(b)
+    first = None
+    for i in range(max(len(sa), len(sb))):
+        x = sa[i]["output"] if i < len(sa) else None
+        y = sb[i]["output"] if i < len(sb) else None
+        if x != y:
+            first = i
+            break
+    return {
+        "first_diff": first,
+        "a_steps": len(sa), "b_steps": len(sb),
+        "a_final": _final_text(sa), "b_final": _final_text(sb),
+    }
+     
 app.mount("/static", StaticFiles(directory="static"), name="static")
