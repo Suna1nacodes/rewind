@@ -8,12 +8,25 @@ import recorder
 recorder.init_db()
 app = FastAPI(title="Rewind")
 
+
+class NewRun(BaseModel):
+    task: str
+
+
+class ForkRequest(BaseModel):
+    step: int
+    output: str
+
+
 @app.get("/")
 def home():
     return FileResponse("static/index.html")
+
+
 @app.get("/api/runs")
 def api_list_runs():
     return recorder.list_runs()
+
 
 @app.get("/api/runs/{run_id}")
 def api_get_run(run_id: int):
@@ -21,16 +34,16 @@ def api_get_run(run_id: int):
     if not run:
         raise HTTPException(404, "Run not found")
     return {"run": run, "steps": recorder.get_steps(run_id)}
-    class NewRun(BaseModel):
-    task: str
+
 
 @app.post("/api/runs")
 def api_new_run(body: NewRun):
-    run_id = agent.run_new(body.task)
+    try:
+        run_id = agent.run_new(body.task)
+    except Exception as e:
+        raise HTTPException(500, f"Agent failed: {e}")
     return {"run_id": run_id}
-    class ForkRequest(BaseModel):
-    step: int
-    output: str
+
 
 @app.post("/api/runs/{run_id}/fork")
 def api_fork(run_id: int, body: ForkRequest):
@@ -40,15 +53,24 @@ def api_fork(run_id: int, body: ForkRequest):
         new_run = agent.fork(run_id, body.step, body.output)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Fork failed: {e}")
     return {"run_id": new_run}
-   def _final_text(steps):
+
+
+def _final_text(steps):
     for s in reversed(steps):
         if s["kind"] == "llm":
-            return " ".join(b["text"] for b in s["output"] if b["type"] == "text")
+            return " ".join(
+                b["text"] for b in s["output"] if b["type"] == "text"
+            )
     return ""
+
 
 @app.get("/api/diff/{a}/{b}")
 def api_diff(a: int, b: int):
+    if not recorder.get_run(a) or not recorder.get_run(b):
+        raise HTTPException(404, "Run not found")
     sa, sb = recorder.get_steps(a), recorder.get_steps(b)
     first = None
     for i in range(max(len(sa), len(sb))):
@@ -59,8 +81,11 @@ def api_diff(a: int, b: int):
             break
     return {
         "first_diff": first,
-        "a_steps": len(sa), "b_steps": len(sb),
-        "a_final": _final_text(sa), "b_final": _final_text(sb),
+        "a_steps": len(sa),
+        "b_steps": len(sb),
+        "a_final": _final_text(sa),
+        "b_final": _final_text(sb),
     }
-     
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
