@@ -21,5 +21,12 @@ def api_get_run(run_id: int):
     if not run:
         raise HTTPException(404, "Run not found")
     return {"run": run, "steps": recorder.get_steps(run_id)}
+    class NewRun(BaseModel):
+    task: str
+
+@app.post("/api/runs")
+def api_new_run(body: NewRun):
+    run_id = agent.run_new(body.task)
+    return {"run_id": run_id}
     
 app.mount("/static", StaticFiles(directory="static"), name="static")
