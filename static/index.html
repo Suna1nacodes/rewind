@@ -1,3 +1,26 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Rewind</title></head>
-<body><h1>⏪ Rewind</h1><p>UI coming soon.</p></body></html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rewind</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header><h1>⏪ Rewind</h1></header>
+  <main>
+    <section class="panel">
+      <h2>Runs</h2>
+      <input type="text" id="task" placeholder="Task for a new run">
+      <button onclick="newRun()">Start new run</button>
+      <p class="muted" id="status"></p>
+      <div id="runs"></div>
+    </section>
+    <section class="panel" id="detail">
+      <h2>Timeline</h2>
+      <p class="muted">Pick a run on the left.</p>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
