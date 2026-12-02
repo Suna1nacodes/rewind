@@ -11,5 +11,15 @@ app = FastAPI(title="Rewind")
 @app.get("/")
 def home():
     return FileResponse("static/index.html")
+@app.get("/api/runs")
+def api_list_runs():
+    return recorder.list_runs()
 
+@app.get("/api/runs/{run_id}")
+def api_get_run(run_id: int):
+    run = recorder.get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return {"run": run, "steps": recorder.get_steps(run_id)}
+    
 app.mount("/static", StaticFiles(directory="static"), name="static")
