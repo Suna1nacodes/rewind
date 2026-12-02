@@ -36,3 +36,26 @@ def init_db():
     """)
     db.commit()
     db.close()
+    def create_run(task, parent_run_id=None, forked_at_step=None):
+    db = get_db()
+    cur = db.execute(
+        "INSERT INTO runs (task, parent_run_id, forked_at_step) VALUES (?, ?, ?)",
+        (task, parent_run_id, forked_at_step),
+    )
+    db.commit()
+    run_id = cur.lastrowid
+    db.close()
+    return run_id
+
+def add_step(run_id, idx, kind, name, input, output, snapshot,
+             latency_ms=0, tokens_in=0, tokens_out=0, replayed=0, edited=0):
+    db = get_db()
+    db.execute(
+        """INSERT INTO steps (run_id, idx, kind, name, input, output, snapshot,
+           latency_ms, tokens_in, tokens_out, replayed, edited)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (run_id, idx, kind, name, json.dumps(input), json.dumps(output),
+         json.dumps(snapshot), latency_ms, tokens_in, tokens_out, replayed, edited),
+    )
+    db.commit()
+    db.close()
