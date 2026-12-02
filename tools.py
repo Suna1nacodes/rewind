@@ -30,3 +30,34 @@ def lookup_price(item):
     if key in PRICES:
         return f"The price of {key} is ${PRICES[key]}."
     return f"No price found for {key}."
+    TOOL_SCHEMAS = [
+    {
+        "name": "lookup_price",
+        "description": "Look up the price in dollars of one item from the store catalog.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"item": {"type": "string", "description": "Item name, e.g. laptop"}},
+            "required": ["item"],
+        },
+    },
+    {
+        "name": "calculator",
+        "description": "Evaluate a math expression like '3*99 + 2*25'.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"expression": {"type": "string"}},
+            "required": ["expression"],
+        },
+    },
+]
+
+def run_tool(name, args):
+    """Run a tool by name. Never crashes: errors become text."""
+    try:
+        if name == "lookup_price":
+            return lookup_price(**args)
+        if name == "calculator":
+            return calculator(**args)
+        return f"Unknown tool: {name}"
+    except Exception as e:
+        return f"Tool error: {e}"
