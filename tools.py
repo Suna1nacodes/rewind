@@ -21,3 +21,12 @@ def _eval(node):
 def calculator(expression):
     """Safely do math like '3*99 + 2*25'."""
     return str(_eval(ast.parse(expression, mode="eval").body))
+    # The store catalog. BUG ON PURPOSE: the laptop should cost 999, not 99!
+PRICES = {"laptop": 99, "mouse": 25, "keyboard": 45}
+
+def lookup_price(item):
+    """Look up one item's price in the catalog."""
+    key = item.lower().strip()
+    if key in PRICES:
+        return f"The price of {key} is ${PRICES[key]}."
+    return f"No price found for {key}."
