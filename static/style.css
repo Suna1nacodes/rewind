@@ -95,3 +95,18 @@ textarea {
 }
 .final.bad { background: #2a1517; border: 1px solid #7f1d1d; }
 .final.good { background: #112a1a; border: 1px solid #166534; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.stats div {
+  background: #0f1115;
+  border: 1px solid #2a2f3a;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+.stats b { display: block; font-size: 20px; }
+.stats span { font-size: 11px; color: #8b93a3; }
