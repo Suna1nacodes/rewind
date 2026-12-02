@@ -87,5 +87,18 @@ def api_diff(a: int, b: int):
         "b_final": _final_text(sb),
     }
 
-
+@app.get("/api/runs/{run_id}/stats")
+def api_stats(run_id: int):
+    if not recorder.get_run(run_id):
+        raise HTTPException(404, "Run not found")
+    steps = recorder.get_steps(run_id)
+    live = [s for s in steps if not s["replayed"]]
+    return {
+        "steps": len(steps),
+        "replayed": len(steps) - len(live),
+        "live": len(live),
+        "tokens": sum(s["tokens_in"] + s["tokens_out"] for s in steps),
+        "latency_ms": sum(s["latency_ms"] for s in steps),
+        "llm_calls": len([s for s in live if s["kind"] == "llm"]),
+    }
 app.mount("/static", StaticFiles(directory="static"), name="static")
