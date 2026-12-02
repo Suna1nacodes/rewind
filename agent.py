@@ -48,3 +48,20 @@ def _clean_blocks(content):
         tokens_out=resp.usage.output_tokens,
     )
     return messages, blocks
+   def tool_step(run_id, idx, messages, tool_use):
+    """Run one tool. Record it. Return the new messages."""
+    start = time.time()
+    result = run_tool(tool_use["name"], tool_use["input"])
+    ms = int((time.time() - start) * 1000)
+    messages = messages + [{
+        "role": "user",
+        "content": [{"type": "tool_result", "tool_use_id": tool_use["id"], "content": result}],
+    }]
+    recorder.add_step(
+        run_id, idx, "tool", tool_use["name"],
+        input=tool_use["input"],
+        output=result,
+        snapshot=messages,
+        latency_ms=ms,
+    )
+    return messages 
