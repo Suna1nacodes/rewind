@@ -45,6 +45,7 @@ async function newRun() {
 async function openRun(id) {
   const data = await api("/api/runs/" + id);
   current = data;
+
   const steps = data.steps.map(s => `
     <div class="step kind-${s.kind}" onclick="showStep(${s.idx})" id="step-${s.idx}">
       <b>#${s.idx}</b> ${esc(s.kind)}: ${esc(s.name)}
@@ -52,14 +53,33 @@ async function openRun(id) {
       ${s.edited ? '<span class="tag edited">edited</span>' : ""}
       <br><span class="muted">${s.latency_ms} ms, ${s.tokens_in + s.tokens_out} tokens</span>
     </div>`).join("");
-    const parent = data.run.parent_run_id;
+
+  let statsHtml = "";
+  try {
+    const st = await api(`/api/runs/${id}/stats`);
+    statsHtml = `
+      <div class="stats">
+        <div><b>${st.steps}</b><span>steps</span></div>
+        <div><b>${st.replayed}</b><span>replayed free</span></div>
+        <div><b>${st.llm_calls}</b><span>live model calls</span></div>
+        <div><b>${st.tokens}</b><span>tokens</span></div>
+        <div><b>${(st.latency_ms / 1000).toFixed(1)}s</b><span>time</span></div>
+      </div>`;
+  } catch (e) {
+    statsHtml = "";
+  }
+
+  const parent = data.run.parent_run_id;
   const compareBtn = parent
     ? `<button onclick="showDiff(${parent}, ${id})">Compare with run ${parent}</button>`
     : "";
+
   document.getElementById("detail").innerHTML = `
     <h2>Run ${id}</h2>
     <p class="muted">${esc(data.run.task)}</p>
     ${compareBtn}
+    ${statsHtml}
+    <p><a href="/api/runs/${id}/export" target="_blank" style="color:#60a5fa">Export run as JSON</a></p>
     <div id="steps">${steps}</div>
     <div id="stepdetail"></div>`;
 }
@@ -101,7 +121,9 @@ async function doFork(idx) {
   } catch (e) {
     status.textContent = "Error: " + e.message;
   }
-}function stepRow(s, isFirstDiff) {
+}
+
+function stepRow(s, isFirstDiff) {
   if (!s) return '<div class="step muted">(no step)</div>';
   const out = typeof s.output === "string"
     ? s.output : JSON.stringify(s.output);
@@ -138,3 +160,5 @@ async function showDiff(a, b) {
     </div>
     <button onclick="openRun(${b})">Back to run ${b}</button>`;
 }
+
+loadRuns();s
