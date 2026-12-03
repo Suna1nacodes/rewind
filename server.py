@@ -101,4 +101,10 @@ def api_stats(run_id: int):
         "latency_ms": sum(s["latency_ms"] for s in steps),
         "llm_calls": len([s for s in live if s["kind"] == "llm"]),
     }
+  @app.get("/api/runs/{run_id}/export")
+def api_export(run_id: int):
+    run = recorder.get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return {"run": run, "steps": recorder.get_steps(run_id, with_snapshot=True)}  
 app.mount("/static", StaticFiles(directory="static"), name="static")
